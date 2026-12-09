@@ -1,461 +1,2500 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="nl" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Financieel Dashboard</title>
-    
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1e3a8a">
-    <link rel="apple-touch-icon" href="icon.png">
-    
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="app.js" defer></script>
-    
-    <style>
-        :root { --primary: #1e3a8a; --success: #10b981; --danger: #ef4444; --bg: #f8fafc; }
-        html, body { width: 100%; max-width: 100vw; overflow-x: hidden; margin: 0; padding: 0; background-color: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-        * { box-sizing: border-box; }
-        
-        .hoofd-container { width: 100%; max-width: 100vw; padding: 8px; overflow-x: hidden; }
-        .card { width: 100%; min-width: 0; max-width: 100%; background: white; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); padding: 12px; margin-bottom: 12px; overflow: hidden; }
-        
-        .dashboard-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); width: 100%; min-width: 0; margin-bottom: 12px; }
-        .content-grid { display: grid; gap: 12px; grid-template-columns: 1fr; width: 100%; min-width: 0; margin-bottom: 12px; }
-        .trend-grid { display: grid; gap: 12px; grid-template-columns: 1fr; width: 100%; min-width: 0; margin-bottom: 12px; }
-        
-        @media (min-width: 768px) {
-            .content-grid { grid-template-columns: 1fr 1fr; }
-            .trend-grid { grid-template-columns: 1fr 1fr; }
-            .hoofd-container { padding: 15px; }
-            .filter-row { flex-direction: row !important; }
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nieuwjaar Budget Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEMES (Midnight Champagne & Warm Gold / Light Ivory)
+       ========================================================================== */
+    :root {
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-display: 'Playfair Display', Georgia, serif;
 
-        .tabel-wrapper { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; display: block; margin-top: 5px; }
-        table { width: 100%; min-width: 320px; border-collapse: collapse; text-align: left; }
-        th, td { padding: 6px 4px; font-size: 0.85rem; border-bottom: 1px solid #e5e7eb; }
-        .omschrijving-cel { max-width: 35vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        
-        .chart-container { position: relative; width: 100%; max-width: 100%; height: 250px; }
-        .trend-container { position: relative; width: 100%; max-width: 100%; height: 200px; }
-        
-        /* Visuele Filters (Pills) */
-        .pill-scroll { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 6px; margin-bottom: 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-        .pill-scroll::-webkit-scrollbar { display: none; }
-        .pill { white-space: nowrap; padding: 6px 14px; background: #e2e8f0; color: #475569; border-radius: 20px; font-size: 0.85rem; font-weight: 700; cursor: pointer; border: none; transition: background 0.2s, color 0.2s; outline: none; }
-        .pill.active { background: var(--primary); color: white; }
+      /* Dark Mode (Standaard: Midnight Champagne) */
+      --bg-base: #060A14;
+      --bg-elevated: #0C1425;
+      --bg-card: rgba(15, 23, 42, 0.62);
+      --bg-card-hover: rgba(20, 31, 56, 0.78);
+      --bg-card-solid: #10192E;
+      --bg-input: rgba(10, 16, 30, 0.75);
+      --bg-pill: rgba(255, 255, 255, 0.05);
+      --bg-pill-hover: rgba(255, 255, 255, 0.1);
 
-        .tab-container { display: flex; gap: 4px; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; flex-wrap: wrap; }
-        .tab-btn { flex: 1; min-width: 65px; background: transparent; border: none; padding: 8px 2px; font-size: 0.8rem; font-weight: 700; color: #64748b; border-radius: 8px; cursor: pointer; text-align: center; }
-        .tab-btn.active { background: var(--primary); color: white; }
-        
-        .week-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: white; padding: 8px; border-radius: 10px; border: 1px solid #e5e7eb; gap: 10px; }
-        .week-nav button { padding: 6px 12px; background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 6px; cursor: pointer; font-weight: 600; color: #374151; }
-        .week-titel { font-size: 0.95rem; font-weight: 800; color: var(--primary); text-align: center; flex: 1; margin: 0; }
-        
-        .filter-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; width: 100%; }
-        .filter-select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: white; font-size: 0.85rem; }
-        
-        .bedrag { font-weight: 800; }
-        .positief { color: var(--success); }
-        .negatief { color: var(--danger); }
-        .neutraal { color: var(--primary); }
-        .tekst-positief { color: var(--success); font-weight: 600; }
-        .tekst-negatief { color: var(--danger); font-weight: 600; }
-        .totaal-card h3 { font-size: 0.7rem; margin: 0 0 4px 0; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
-        .totaal-card p { margin: 0; font-size: 1.15rem; }
-        .header-titel { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
-        .header-titel h1 { margin: 0; font-size: 1.3rem; color: var(--primary); }
-        .status-badge { font-size: 0.7rem; padding: 3px 6px; border-radius: 4px; background: #e2e8f0; }
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-gold: rgba(229, 185, 92, 0.28);
+      --border-strong: rgba(255, 255, 255, 0.15);
 
-        .fab-btn {
-            position: fixed; bottom: 15px; right: 15px; width: 55px; height: 55px;
-            background-color: var(--success); color: white; border-radius: 50%;
-            display: flex; justify-content: center; align-items: center; font-size: 28px;
-            font-weight: 300; text-decoration: none; box-shadow: 0 4px 10px rgba(0,0,0,0.25);
-            z-index: 1000; transition: transform 0.2s, background-color 0.2s;
-        }
-        .fab-btn:hover { transform: scale(1.08); background-color: #059669; }
-    </style>
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+
+      --gold: #E5B95C;
+      --gold-bright: #F3D078;
+      --gold-soft: rgba(229, 185, 92, 0.14);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.15);
+
+      /* Categorie-accenten */
+      --cat-hoofdgerecht: #F59E0B;
+      --cat-hapjes: #FB7185;
+      --cat-overige: #A78BFA;
+      --cat-drank: #38BDF8;
+      --cat-dessert: #F472B6;
+      --cat-voorgerecht: #94A3B8;
+
+      /* Winkel-accenten */
+      --store-colruyt: #F97316;
+      --store-delhaize: #EF4444;
+      --store-bonap: #EAB308;
+      --store-jysk: #3B82F6;
+      --store-hema: #EC4899;
+      --store-action: #06B6D4;
+
+      --shadow-card: 0 12px 36px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --shadow-glow: 0 0 28px rgba(229, 185, 92, 0.16);
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-pill: 9999px;
+      --transition: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-theme="light"] {
+      --bg-base: #F8F6F0;
+      --bg-elevated: #EFECE3;
+      --bg-card: rgba(255, 255, 255, 0.86);
+      --bg-card-hover: rgba(255, 255, 255, 0.98);
+      --bg-card-solid: #FFFFFF;
+      --bg-input: rgba(255, 255, 255, 0.95);
+      --bg-pill: rgba(15, 23, 42, 0.05);
+      --bg-pill-hover: rgba(15, 23, 42, 0.09);
+
+      --border-subtle: rgba(15, 23, 42, 0.08);
+      --border-gold: rgba(184, 134, 11, 0.32);
+      --border-strong: rgba(15, 23, 42, 0.16);
+
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      --gold: #B8860B;
+      --gold-bright: #9A6F07;
+      --gold-soft: rgba(184, 134, 11, 0.12);
+      --emerald: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.12);
+
+      --shadow-card: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-glow: 0 8px 28px rgba(184, 134, 11, 0.12);
+    }
+
+    /* ==========================================================================
+       2. BASE & ANIMATED BACKGROUND
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Ambient radiale gloed */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(229, 185, 92, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 92%, rgba(229, 185, 92, 0.08) 0%, transparent 45%),
+        linear-gradient(160deg, var(--bg-base) 0%, var(--bg-elevated) 100%);
+      transition: opacity 0.4s ease;
+    }
+
+    [data-theme="light"] .ambient-bg {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(184, 134, 11, 0.10) 0%, transparent 44%),
+        radial-gradient(circle at 88% 15%, rgba(59, 130, 246, 0.06) 0%, transparent 40%),
+        linear-gradient(160deg, #F8F6F0 0%, #EFECE3 100%);
+    }
+
+    /* Zwevende gouden champagne-lichtdeeltjes (puur CSS) */
+    .particles {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      bottom: -20px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--gold-bright), transparent 70%);
+      opacity: 0;
+      animation: floatUp linear infinite;
+    }
+
+    .particle:nth-child(1) { left: 8%;  width: 6px;  height: 6px;  animation-duration: 18s; animation-delay: 0s; }
+    .particle:nth-child(2) { left: 22%; width: 4px;  height: 4px;  animation-duration: 24s; animation-delay: 3s; }
+    .particle:nth-child(3) { left: 37%; width: 7px;  height: 7px;  animation-duration: 20s; animation-delay: 6s; }
+    .particle:nth-child(4) { left: 54%; width: 5px;  height: 5px;  animation-duration: 26s; animation-delay: 2s; }
+    .particle:nth-child(5) { left: 68%; width: 6px;  height: 6px;  animation-duration: 19s; animation-delay: 8s; }
+    .particle:nth-child(6) { left: 82%; width: 4px;  height: 4px;  animation-duration: 22s; animation-delay: 4s; }
+    .particle:nth-child(7) { left: 93%; width: 7px;  height: 7px;  animation-duration: 25s; animation-delay: 1s; }
+
+    @keyframes floatUp {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      15%  { opacity: 0.45; }
+      85%  { opacity: 0.25; }
+      100% { transform: translateY(-105vh) translateX(24px); opacity: 0; }
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-in {
+      animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* ==========================================================================
+       3. LAYOUT & GLASSMORPHISM CARDS
+       ========================================================================== */
+    .container {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      position: relative;
+      transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(229, 185, 92, 0.25), rgba(255, 255, 255, 0.03) 45%, rgba(229, 185, 92, 0.12));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .glass-card.lift:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-gold);
+      box-shadow: var(--shadow-card), var(--shadow-glow);
+    }
+
+    /* ==========================================================================
+       4. TOP HEADER
+       ========================================================================== */
+    .top-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 26px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--gold), #B68425);
+      color: #060A14;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(229, 185, 92, 0.35);
+      flex-shrink: 0;
+    }
+
+    h1.brand-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 3vw, 2.3rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(120deg, var(--text-primary) 20%, var(--gold-bright) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.15;
+    }
+
+    .readonly-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      width: fit-content;
+    }
+
+    .readonly-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      transition: all var(--transition);
+      white-space: nowrap;
+      min-height: 42px;
+    }
+
+    .btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-gold);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold), #C99732);
+      color: #070B14;
+      border-color: transparent;
+      box-shadow: 0 6px 18px rgba(229, 185, 92, 0.28);
+    }
+
+    .btn-gold:hover {
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: #070B14;
+      box-shadow: 0 8px 24px rgba(229, 185, 92, 0.42);
+    }
+
+    .btn-icon-only {
+      padding: 10px 12px;
+    }
+
+    /* ==========================================================================
+       5. KPI BENTO GRID
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .kpi-card.shimmer::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(229, 185, 92, 0.08), transparent);
+      transform: skewX(-20deg);
+      animation: shimmerSweep 7s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shimmerSweep {
+      0%, 70% { left: -120%; }
+      100%    { left: 160%; }
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-secondary);
+    }
+
+    .kpi-badge {
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .kpi-badge.emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    .kpi-badge.gold {
+      background: var(--gold-soft);
+      color: var(--gold-bright);
+      border: 1px solid var(--border-gold);
+    }
+
+    .kpi-value {
+      font-size: clamp(1.65rem, 2.3vw, 2.15rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .kpi-value.gold-text {
+      color: var(--gold-bright);
+    }
+
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .kpi-footnote {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-pill);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+      transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .progress-fill.split-bar {
+      background: linear-gradient(90deg, #38BDF8 0%, #38BDF8 100%);
+    }
+
+    .filtered-chip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: var(--gold-soft);
+      border: 1px solid var(--border-gold);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+
+    .filtered-chip.visible {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       6. ANALYSE SECTIE (DONUT + WINKEL BARS + TOP 5 STRIP)
+       ========================================================================== */
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .section-card {
+      padding: 22px 24px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .section-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* Donut + Legenda */
+    .donut-layout {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .donut-wrapper {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      margin: 0 auto;
+    }
+
+    .donut-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      overflow: visible;
+    }
+
+    .donut-slice {
+      fill: none;
+      stroke-width: 22;
+      cursor: pointer;
+      transition: stroke-width 0.22s ease, opacity 0.22s ease, filter 0.22s ease;
+    }
+
+    .donut-slice:hover,
+    .donut-slice.active {
+      stroke-width: 27;
+      filter: drop-shadow(0 0 8px rgba(229, 185, 92, 0.35));
+    }
+
+    .donut-slice.dimmed {
+      opacity: 0.28;
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+      padding: 24px;
+    }
+
+    .donut-center-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .donut-center-value {
+      font-size: 1.28rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .donut-center-sub {
+      font-size: 0.73rem;
+      color: var(--gold-bright);
+      font-weight: 600;
+      margin-top: 1px;
+    }
+
+    .breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .breakdown-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 11px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      transition: all var(--transition);
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .breakdown-item:hover {
+      background: var(--bg-pill);
+      border-color: var(--border-subtle);
+    }
+
+    .breakdown-item.active {
+      background: var(--gold-soft);
+      border-color: var(--border-gold);
+    }
+
+    .breakdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .breakdown-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .breakdown-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.83rem;
+    }
+
+    .breakdown-pct {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      min-width: 40px;
+      text-align: right;
+    }
+
+    .breakdown-amount {
+      font-weight: 700;
+      min-width: 68px;
+      text-align: right;
+    }
+
+    .mini-bar-track {
+      width: 100%;
+      height: 5px;
+      background: var(--bg-pill);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Extra Inzicht-Strip (Top 5 + Gemiddelde) */
+    .insights-strip {
+      padding: 16px 22px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .top5-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .strip-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold-bright);
+      margin-right: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .top5-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all var(--transition);
+    }
+
+    .top5-chip:hover {
+      background: var(--gold-soft);
+      border-color: var(--border-gold);
+      transform: translateY(-1px);
+    }
+
+    .top5-chip span.price {
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+
+    .avg-stat {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 16px;
+      border-left: 1px solid var(--border-subtle);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .avg-stat strong {
+      color: var(--text-primary);
+      font-size: 0.95rem;
+    }
+
+    /* ==========================================================================
+       7. FILTER & ZOEKSTUDIO
+       ========================================================================== */
+    .filter-studio {
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .filter-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 11px 38px 11px 42px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .search-input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bg-pill-hover);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    .sort-select {
+      padding: 11px 36px 11px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      min-height: 44px;
+    }
+
+    .sort-select:focus {
+      border-color: var(--gold);
+    }
+
+    .view-switcher {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .view-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .view-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .view-btn.active {
+      background: linear-gradient(135deg, var(--gold), #C99732);
+      color: #070B14;
+      box-shadow: 0 2px 10px rgba(229, 185, 92, 0.3);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-pill);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      min-height: 36px;
+    }
+
+    .filter-pill:hover {
+      background: var(--bg-pill-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .filter-pill.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(229, 185, 92, 0.16);
+    }
+
+    .pill-count {
+      font-size: 0.72rem;
+      opacity: 0.78;
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    [data-theme="light"] .pill-count {
+      background: rgba(15, 23, 42, 0.07);
+    }
+
+    /* Actieve Filter Summary Bar */
+    .summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 18px;
+      border-radius: var(--radius-lg);
+      background: var(--gold-soft);
+      border: 1px solid var(--border-gold);
+    }
+
+    .summary-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      font-size: 0.85rem;
+    }
+
+    .summary-metric {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .summary-metric strong {
+      color: var(--text-primary);
+      font-weight: 800;
+    }
+
+    .summary-metric strong.gold {
+      color: var(--gold-bright);
+      font-size: 1rem;
+    }
+
+    .btn-reset {
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-gold);
+      background: transparent;
+      color: var(--gold-bright);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all var(--transition);
+    }
+
+    .btn-reset:hover {
+      background: var(--gold);
+      color: #070B14;
+    }
+
+    /* ==========================================================================
+       8. WEERGAVEMODI (TABEL / KAARTEN / GEGROEPEERDE BOODSCHAPPENLIJST)
+       ========================================================================== */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    /* Tabel */
+    .table-card {
+      overflow: hidden;
+    }
+
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table.expense-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      min-width: 720px;
+    }
+
+    .expense-table thead th {
+      padding: 15px 18px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: color var(--transition);
+    }
+
+    [data-theme="light"] .expense-table thead th {
+      background: rgba(15, 23, 42, 0.03);
+    }
+
+    .expense-table thead th:hover {
+      color: var(--gold-bright);
+    }
+
+    .expense-table thead th.num,
+    .expense-table tbody td.num,
+    .expense-table tfoot td.num {
+      text-align: right;
+    }
+
+    .expense-table tbody tr {
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background-color 0.18s ease;
+    }
+
+    .expense-table tbody tr:hover {
+      background: var(--bg-pill);
+    }
+
+    .expense-table tbody td {
+      padding: 13px 18px;
+      font-size: 0.89rem;
+      vertical-align: middle;
+    }
+
+    .product-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .free-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      margin-left: 7px;
+    }
+
+    .amount-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .amount-val {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .row-share-bar {
+      width: 68px;
+      height: 4px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-pill);
+      overflow: hidden;
+    }
+
+    .row-share-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+    }
+
+    .expense-table tfoot td {
+      padding: 16px 18px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      background: var(--gold-soft);
+      border-top: 1px solid var(--border-gold);
+      color: var(--text-primary);
+    }
+
+    .expense-table tfoot td.total-highlight {
+      color: var(--gold-bright);
+      font-size: 1.05rem;
+    }
+
+    /* Kaartenweergave */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 14px;
+    }
+
+    .item-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .item-card-badges {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .item-card-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .item-card-footer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .item-card-calc {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .item-card-total {
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    /* Gegroepeerde Boodschappenlijst */
+    .group-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .group-toggle {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .group-toggle button {
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .group-toggle button.active {
+      background: var(--gold-soft);
+      color: var(--gold-bright);
+    }
+
+    .shopping-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .groups-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .group-card {
+      overflow: hidden;
+    }
+
+    .group-header {
+      width: 100%;
+      padding: 16px 20px;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .group-header:hover {
+      background: var(--bg-pill);
+    }
+
+    .group-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .group-header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .group-subtotal {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+
+    .group-body {
+      border-top: 1px solid var(--border-subtle);
+      padding: 8px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .group-body.collapsed {
+      display: none;
+    }
+
+    .shop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 10px;
+      border-radius: 10px;
+      transition: background-color 0.16s ease, opacity 0.2s ease;
+    }
+
+    .shop-row:hover {
+      background: var(--bg-pill);
+    }
+
+    .shop-row.checked {
+      opacity: 0.45;
+    }
+
+    .shop-row.checked .shop-name {
+      text-decoration: line-through;
+    }
+
+    .shop-check-label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .shop-checkbox {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--gold);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .shop-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 56px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      font-size: 2.4rem;
+      opacity: 0.8;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 100;
+      padding: 13px 18px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card-solid);
+      border: 1px solid var(--border-gold);
+      color: var(--text-primary);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(90px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    footer.app-footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-top: 20px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* ==========================================================================
+       9. RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    @media (max-width: 1080px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .analysis-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .container {
+        padding: 16px 14px 48px;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .donut-layout {
+        grid-template-columns: 1fr;
+      }
+      .avg-stat {
+        padding-left: 0;
+        border-left: none;
+        width: 100%;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-subtle);
+      }
+      .header-actions {
+        width: 100%;
+      }
+      .header-actions .btn {
+        flex: 1;
+        font-size: 0.8rem;
+        padding: 9px 10px;
+      }
+      .view-switcher {
+        width: 100%;
+      }
+      .view-btn {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  </style>
 </head>
 <body>
+  <!-- Achtergrondgloed & subtiele zwevende gouden deeltjes -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="particles" aria-hidden="true">
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+  </div>
 
-    <div class="hoofd-container">
-        <header>
-            <div class="header-titel">
-                <h1>Dashboard</h1>
-                <div id="status" class="status-badge">Gegevens ophalen...</div>
-            </div>
-            <div class="filter-row" style="margin-bottom: 12px;">
-                <select id="jaarSelect" class="filter-select"></select>
-            </div>
-        </header>
+  <div class="container">
+    <!-- 1. TOP HEADER -->
+    <header class="top-header animate-in">
+      <div class="brand-block">
+        <div class="brand-title-row">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/>
+            </svg>
+          </div>
+          <h1 class="brand-title">Nieuwjaar Budget</h1>
+        </div>
+        <div class="readonly-badge">
+          <span class="readonly-dot"></span>
+          Alleen-lezen overzicht &bull; 60 items &bull; 6 winkels
+        </div>
+      </div>
 
-        <div class="tab-container">
-            <button id="btn-tab-dash" class="tab-btn active" onclick="switchView('dashboard')">📊 Jaar</button>
-            <button id="btn-tab-week" class="tab-btn" onclick="switchView('weekbudget')">🛒 Week</button>
-            <button id="btn-tab-sup" class="tab-btn" onclick="switchView('supermarkt')">🏪 Winkels</button>
-            <button id="btn-tab-friet" class="tab-btn" onclick="switchView('friet')">🍟 Frituur</button>
-            <button id="btn-tab-cat" class="tab-btn" onclick="switchView('categories')">📂 Cat.</button>
+      <div class="header-actions">
+        <button id="themeToggle" class="btn btn-icon-only" title="Wissel tussen Dark Midnight en Light Champagne" aria-label="Thema wisselen">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">Champagne</span>
+        </button>
+        <button id="exportCsvBtn" class="btn" title="Download huidige selectie als Excel CSV">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Exporteer CSV
+        </button>
+        <button id="downloadHtmlBtn" class="btn btn-gold" title="Download volledige index.html voor GitHub Pages">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+          Download voor GitHub (index.html)
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. KPI BENTO GRID -->
+    <section class="kpi-grid animate-in" style="animation-delay: 0.05s;" aria-label="Hoofdstatistieken">
+      <!-- KPI 1: Totaal Budget -->
+      <article class="glass-card lift kpi-card shimmer">
+        <div class="kpi-top">
+          <span class="kpi-label">Totaal Budget</span>
+          <span class="kpi-badge emerald tabular">€ 17,50 over</span>
+        </div>
+        <div class="kpi-value tabular">€ 380,00</div>
+        <div>
+          <div class="kpi-sub tabular">95,39% van het budget benut</div>
+          <div class="progress-track" role="progressbar" aria-valuenow="95.39" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-fill" id="budgetProgressBar" style="width: 0%;"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 2: Werkelijke Uitgaven -->
+      <article class="glass-card lift kpi-card shimmer">
+        <div class="kpi-top">
+          <span class="kpi-label">Werkelijke Uitgaven</span>
+          <span class="kpi-badge gold tabular">60 producten</span>
+        </div>
+        <div class="kpi-value gold-text tabular" id="kpiTotalSpent">€ 362,50</div>
+        <div>
+          <div class="kpi-sub tabular" id="kpiTotalPieces">89 stuks in totaal over 6 winkels</div>
+          <div class="filtered-chip tabular" id="kpiFilteredChip">
+            <span>Gefilterde selectie</span>
+            <span id="kpiFilteredVal">€ 0,00 (0%)</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 3: Bijdrage per Volwassene -->
+      <article class="glass-card lift kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Bijdrage Volwassene</span>
+          <span class="kpi-badge gold tabular">7 volwassenen</span>
+        </div>
+        <div class="kpi-value tabular">€ 47,50</div>
+        <div>
+          <div class="kpi-sub tabular">7 &times; € 47,50 = <strong>€ 332,50</strong> (91,7%)</div>
+          <div class="kpi-footnote" title="Berekening: (€ 362,50 - € 30,00) / 7 = € 47,50">
+            <span>&#9432;</span>
+            <span>Berekend op 7 volw. &amp; 2 kind. à €15; Excel-sheet toonde €45,36</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- KPI 4: Kost per Kind -->
+      <article class="glass-card lift kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Kost per Kind</span>
+          <span class="kpi-badge gold tabular">2 kinderen</span>
+        </div>
+        <div class="kpi-value tabular">€ 15,00</div>
+        <div>
+          <div class="kpi-sub tabular">2 &times; € 15,00 = <strong>€ 30,00</strong> (8,3% vs. 91,7% volw.)</div>
+          <div class="progress-track" title="8,3% aandeel kinderen">
+            <div class="progress-fill split-bar" style="width: 8.3%;"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 3. INTERACTIEF ANALYSE-GEDEELTE -->
+    <section class="analysis-grid animate-in" style="animation-delay: 0.1s;" aria-label="Uitgavenanalyse">
+      <!-- Per Categorie -->
+      <div class="glass-card section-card">
+        <div class="section-header">
+          <h2 class="section-title">
+            <span>🍽️</span> Per Categorie
+          </h2>
+          <span class="section-hint">Klik op een categorie om te filteren</span>
+        </div>
+        <div class="donut-layout">
+          <div class="donut-wrapper">
+            <svg class="donut-svg" viewBox="0 0 180 180" id="categoryDonutSvg" aria-label="Donutgrafiek per categorie"></svg>
+            <div class="donut-center">
+              <span class="donut-center-label" id="donutCenterLabel">Totaal</span>
+              <span class="donut-center-value tabular" id="donutCenterValue">€ 362,50</span>
+              <span class="donut-center-sub tabular" id="donutCenterSub">100%</span>
+            </div>
+          </div>
+          <div class="breakdown-list" id="categoryBreakdown"></div>
+        </div>
+      </div>
+
+      <!-- Per Winkel -->
+      <div class="glass-card section-card">
+        <div class="section-header">
+          <h2 class="section-title">
+            <span>🛍️</span> Per Winkel
+          </h2>
+          <span class="section-hint">Klik op een winkel om te filteren</span>
+        </div>
+        <div class="breakdown-list" id="storeBreakdown"></div>
+      </div>
+    </section>
+
+    <!-- Extra Inzicht-Strip: Top 5 grootste uitgaven -->
+    <section class="glass-card insights-strip animate-in" style="animation-delay: 0.14s;" aria-label="Top 5 grootste uitgaven">
+      <div class="top5-group" id="top5Container"></div>
+      <div class="avg-stat tabular">
+        <span>Gemiddelde prijs / product:</span>
+        <strong id="avgPriceValue">€ 6,04</strong>
+      </div>
+    </section>
+
+    <!-- 4. FILTER- & ZOEKSTUDIO -->
+    <section class="glass-card filter-studio animate-in" style="animation-delay: 0.18s;" aria-label="Filters en zoeken">
+      <div class="filter-top-row">
+        <div class="search-box">
+          <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="searchInput" class="search-input" placeholder="Zoek op product, winkel of categorie (bv. varkenswangen, Colruyt)..." autocomplete="off">
+          <button id="searchClearBtn" class="search-clear" aria-label="Zoekopdracht wissen">&times;</button>
         </div>
 
-        <div id="view-dashboard">
-            <section class="card" style="padding: 12px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <h3 style="margin: 0; color: var(--primary); font-size: 0.9rem;">🎯 Spaardoel (1 jun - 1 aug)</h3>
-                    <span style="font-weight: 700; color: #64748b; font-size: 0.8rem;">€ 2.000,00</span>
-                </div>
-                <div style="width: 100%; background-color: #e2e8f0; border-radius: 6px; height: 20px; overflow: hidden; position: relative;">
-                    <div id="spaardoelBar" style="width: 0%; background-color: var(--success); height: 100%; transition: width 0.8s ease;"></div>
-                    <span id="spaardoelTekst" style="position: absolute; top: 0; left: 0; width: 100%; text-align: center; font-size: 0.8rem; font-weight: 700; color: #1e293b; line-height: 20px;">€ 0,00</span>
-                </div>
-            </section>
+        <select id="sortSelect" class="sort-select" aria-label="Sorteer uitgaven">
+          <option value="bedrag-desc">Bedrag (hoog &rarr; laag)</option>
+          <option value="bedrag-asc">Bedrag (laag &rarr; hoog)</option>
+          <option value="prijs-desc">Prijs/stuk (hoog &rarr; laag)</option>
+          <option value="aantal-desc">Aantal (hoog &rarr; laag)</option>
+          <option value="omschrijving-asc">Omschrijving (A &rarr; Z)</option>
+          <option value="winkel-asc">Winkel (A &rarr; Z)</option>
+          <option value="categorie-asc">Categorie (A &rarr; Z)</option>
+        </select>
 
-            <section class="dashboard-grid">
-                <div class="card totaal-card">
-                    <h3>Inkomsten</h3>
-                    <p id="jaarInkomsten" class="bedrag positief">€ 0,00</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>Uitgaven</h3>
-                    <p id="jaarUitgaven" class="bedrag negatief">€ 0,00</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>Netto Balans</h3>
-                    <p id="jaarBalans" class="bedrag neutraal">€ 0,00</p>
-                </div>
-                <div class="card totaal-card" style="background-color: #fafafa;">
-                    <h3>Vaste Kosten</h3>
-                    <p id="vastTotaal" class="bedrag negatief">€ 0,00</p>
-                </div>
-            </section>
-
-            <div class="content-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-                <section class="card" style="background: #f8fafc;">
-                    <h3 style="margin-top: 0; margin-bottom: 8px; color: var(--primary); font-size: 0.95rem;">💡 Slimme Inzichten <span style="font-size: 0.7rem; color: #64748b; font-weight: normal;">(Huidige maand)</span></h3>
-                    <div id="inzichtenBody" style="font-size: 0.85rem;"></div>
-                </section>
-                <section class="card">
-                    <h3 style="margin-top: 0; margin-bottom: 8px; font-size: 0.95rem;">Jaar-op-Jaar (Uitgaven)</h3>
-                    <div class="chart-container" style="height: 160px;"><canvas id="yoyGrafiek"></canvas></div>
-                </section>
-            </div>
-            
-            <div class="content-grid">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Evolutie Netto Balans</h3>
-                    <div class="chart-container"><canvas id="balansGrafiek"></canvas></div>
-                </section>
-            </div>
-
-            <div class="content-grid">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">In vs Uit</h3>
-                    <div class="chart-container"><canvas id="maandGrafiek"></canvas></div>
-                </section>
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Verdeling</h3>
-                    <div class="chart-container"><canvas id="categorieGrafiek"></canvas></div>
-                </section>
-            </div>
-            
-            <div class="trend-grid">
-                <section class="card">
-                    <h3 style="margin-top:0; margin-bottom: 8px; font-size:0.95rem; color:#059669; display:flex; justify-content:space-between;">
-                        <span>🛒 Supermarkt</span> <span id="ytd-Supermarkt">€ 0,00</span>
-                    </h3>
-                    <div class="trend-container"><canvas id="trendSupermarkt"></canvas></div>
-                </section>
-                <section class="card">
-                    <h3 style="margin-top:0; margin-bottom: 8px; font-size:0.95rem; color:#eab308; display:flex; justify-content:space-between;">
-                        <span>🍟 Frietjes</span> <span id="ytd-Frietjes">€ 0,00</span>
-                    </h3>
-                    <div class="trend-container"><canvas id="trendFrietjes"></canvas></div>
-                </section>
-                <section class="card">
-                    <h3 style="margin-top:0; margin-bottom: 8px; font-size:0.95rem; color:#3b82f6; display:flex; justify-content:space-between;">
-                        <span>📦 Online</span> <span id="ytd-Online">€ 0,00</span>
-                    </h3>
-                    <div class="trend-container"><canvas id="trendOnline"></canvas></div>
-                </section>
-            </div>
-
-            <div class="content-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Uitgaven Analyse</h3>
-                    <div class="tabel-wrapper">
-                        <table id="drillDownTable">
-                            <thead><tr><th>Groep / Sub-categorie</th><th style="text-align: right;">Totaal</th></tr></thead>
-                            <tbody id="hoofdgroepBody"></tbody>
-                        </table>
-                    </div>
-                </section>
-                
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Top 5 Winkels (Variabel)</h3>
-                    <div class="tabel-wrapper">
-                        <table id="top5Table">
-                            <thead><tr><th>Winkel</th><th style="text-align: right; width: 35%;">Bedrag</th></tr></thead>
-                            <tbody id="top5Body"></tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Trend per Maand</h3>
-                    <div class="tabel-wrapper">
-                        <table>
-                            <thead><tr><th>Maand</th><th>In</th><th>Uit</th><th>Balans</th></tr></thead>
-                            <tbody id="maandBody"></tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-
-            <section class="card">
-                <h3 style="margin-top: 0; font-size: 0.95rem;">Banktransacties</h3>
-                <div class="filter-row" style="background: #f8fafc; padding: 8px; border-radius: 8px;">
-                    <select id="filterMaand" class="filter-select"></select>
-                    <select id="filterHoofdgroep" class="filter-select"></select>
-                    <select id="filterCategorie" class="filter-select"></select>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
-                        <select id="sorteerSelect" class="filter-select" style="width: 48%;"><option value="datum">Nieuwste</option><option value="uitgaven">Grootste</option></select>
-                        <label style="font-size: 0.8rem; color: #d35400; font-weight: 700;">
-                            <input type="checkbox" id="toonEnkelOverig"> Enkel "Overig"
-                        </label>
-                    </div>
-                </div>
-                <div class="tabel-wrapper">
-                    <table id="dataTable">
-                        <thead id="tableHead"></thead>
-                        <tbody id="tableBody"></tbody>
-                    </table>
-                </div>
-            </section>
+        <div class="view-switcher" role="tablist" aria-label="Weergavemodus">
+          <button class="view-btn active" data-view="table" role="tab" aria-selected="true">Tabel</button>
+          <button class="view-btn" data-view="cards" role="tab" aria-selected="false">Kaarten</button>
+          <button class="view-btn" data-view="grouped" role="tab" aria-selected="false">Boodschappen</button>
         </div>
+      </div>
 
-        <div id="view-weekbudget" style="display: none;">
-            <div class="week-nav">
-                <button onclick="veranderWeek(-1)">◀</button>
-                <div id="week-titel" class="week-titel">Week --</div>
-                <button onclick="veranderWeek(1)">▶</button>
-            </div>
-            <section class="dashboard-grid">
-                <div class="card totaal-card">
-                    <h3 style="color: #64748b;">Werkelijk Uitgegeven (Week)</h3>
-                    <p id="weekUitgegevenTonen" class="bedrag positief">€ 0,00</p>
-                </div>
-                <div class="card totaal-card" style="background-color: #eff6ff;">
-                    <h3 style="color: #1e3a8a;" id="maandTitel">Totaal (Maand)</h3>
-                    <p id="maandUitgegevenTonen" class="bedrag negatief">€ 0,00</p>
-                </div>
-            </section>
-            <section class="card">
-                <h3 style="margin-top: 0; font-size: 0.95rem;">Transacties deze week</h3>
-                <div class="tabel-wrapper">
-                    <table>
-                        <thead><tr><th>Datum</th><th>Winkel</th><th style="width: 30%; text-align:right;">Bedrag</th></tr></thead>
-                        <tbody id="weekTransactiesBody"></tbody>
-                    </table>
-                </div>
-            </section>
+      <!-- Categorie Pills -->
+      <div class="filter-group">
+        <span class="filter-group-label">Categorieën (multi-select)</span>
+        <div class="pill-row" id="categoryPills"></div>
+      </div>
+
+      <!-- Winkel Pills -->
+      <div class="filter-group">
+        <span class="filter-group-label">Winkels (multi-select)</span>
+        <div class="pill-row" id="storePills"></div>
+      </div>
+
+      <!-- Snel-filters -->
+      <div class="filter-group">
+        <span class="filter-group-label">Snel-filters</span>
+        <div class="pill-row" id="quickFilterPills">
+          <button class="filter-pill active" data-quick="all">Alles</button>
+          <button class="filter-pill" data-quick="ge10">&ge; € 10,00</button>
+          <button class="filter-pill" data-quick="multi">Meerdere stuks (&gt;1)</button>
+          <button class="filter-pill" data-quick="free">Gratis / In huis (€0)</button>
         </div>
+      </div>
 
-        <div id="view-supermarkt" style="display: none;">
-            <div class="pill-scroll" id="pills-sup-maand"></div>
-
-            <section class="dashboard-grid">
-                <div class="card totaal-card">
-                    <h3>Dagen Gewinkeld</h3>
-                    <p id="supAantalDagen" class="bedrag neutraal" style="font-size: 1.4rem;">0</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>% van de tijd</h3>
-                    <p id="supPercentage" class="bedrag neutraal" style="font-size: 1.4rem; color: #d97706;">0%</p>
-                </div>
-                <div class="card totaal-card" style="grid-column: span 2;">
-                    <h3>Totaal Uitgegeven</h3>
-                    <p id="supTotaal" class="bedrag negatief" style="font-size: 1.4rem;">€ 0,00</p>
-                </div>
-            </section>
-
-            <div class="content-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Bezoeken per dag</h3>
-                    <div style="display: flex; justify-content: space-around; flex-wrap: wrap; text-align: center; margin-top: 15px; gap: 8px;">
-                        <div style="flex: 1; min-width: 15%;">
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">1x</h4>
-                            <p id="sup1Keer" style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0</p>
-                        </div>
-                        <div style="flex: 1; min-width: 15%;">
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">2x</h4>
-                            <p id="sup2Keer" style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0</p>
-                        </div>
-                        <div style="flex: 1; min-width: 15%;">
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">3x</h4>
-                            <p id="sup3Keer" style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0</p>
-                        </div>
-                        <div style="flex: 1; min-width: 15%;">
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">4x</h4>
-                            <p id="sup4Keer" style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0</p>
-                        </div>
-                        <div style="flex: 1; min-width: 15%;">
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.7rem; text-transform: uppercase;">5+</h4>
-                            <p id="sup5Keer" style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0</p>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Winkelfrequentie (% dagen)</h3>
-                    <div class="chart-container" style="height: 180px;"><canvas id="supPercGrafiek"></canvas></div>
-                </section>
-            </div>
-
-            <div class="content-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Uitgaven per Winkel</h3>
-                    <div class="tabel-wrapper">
-                        <table>
-                            <thead><tr><th>Winkel</th><th style="text-align: right; width: 35%;">Bedrag</th></tr></thead>
-                            <tbody id="supWinkelBody"></tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Alle Transacties</h3>
-                    <div class="tabel-wrapper">
-                        <table>
-                            <thead><tr><th>Datum</th><th>Winkel</th><th style="width: 30%; text-align:right;">Bedrag</th></tr></thead>
-                            <tbody id="supTransactiesBody"></tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
+      <!-- Actieve Filter Summary Bar -->
+      <div class="summary-bar" id="summaryBar">
+        <div class="summary-metrics tabular">
+          <div class="summary-metric">Gefilterd totaal: <strong class="gold" id="sumTotal">€ 362,50</strong></div>
+          <div class="summary-metric">Producten: <strong id="sumCount">60</strong></div>
+          <div class="summary-metric">Stuks: <strong id="sumPieces">89</strong></div>
+          <div class="summary-metric">Aandeel budget: <strong id="sumBudgetPct">95,39%</strong></div>
         </div>
+        <button id="resetFiltersBtn" class="btn-reset" style="display: none;">
+          &times; Alle filters wissen
+        </button>
+      </div>
+    </section>
 
-        <div id="view-friet" style="display: none;">
-            <div class="pill-scroll" id="pills-friet-maand"></div>
+    <!-- 5. UITGAVEN WEERGAVE CONTAINER -->
+    <main id="expensesOutput" class="animate-in" style="animation-delay: 0.22s;"></main>
 
-            <section class="dashboard-grid">
-                <div class="card totaal-card">
-                    <h3>Aantal Bezoeken</h3>
-                    <p id="frietBezoeken" class="bedrag neutraal" style="font-size: 1.4rem;">0</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>Gem. om de</h3>
-                    <p id="frietGemDagen" class="bedrag neutraal" style="font-size: 1.4rem; color: #d97706;">-</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>Gem. per bezoek</h3>
-                    <p id="frietGemKosten" class="bedrag negatief" style="font-size: 1.4rem;">€ 0,00</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>Totaal Uitgegeven</h3>
-                    <p id="frietTotaal" class="bedrag negatief" style="font-size: 1.4rem;">€ 0,00</p>
-                </div>
-            </section>
+    <footer class="app-footer">
+      Nieuwjaar Budget Dashboard &bull; Alleen-lezen overzicht &bull; 100% zelfstandige HTML/CSS/JS-app klaar voor GitHub Pages
+    </footer>
+  </div>
 
-            <div class="content-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Frequentie per week (weken)</h3>
-                    <div style="display: flex; justify-content: space-around; text-align: center; margin-top: 15px;">
-                        <div>
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.75rem; text-transform: uppercase;">1x per week</h4>
-                            <p id="friet1x" style="font-size: 1.4rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0x</p>
-                        </div>
-                        <div>
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.75rem; text-transform: uppercase;">2x per week</h4>
-                            <p id="friet2x" style="font-size: 1.4rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0x</p>
-                        </div>
-                        <div>
-                            <h4 style="margin: 0; color: #64748b; font-size: 0.75rem; text-transform: uppercase;">3+ per week</h4>
-                            <p id="friet3x" style="font-size: 1.4rem; font-weight: 800; color: var(--primary); margin: 4px 0;">0x</p>
-                        </div>
-                    </div>
-                    <div style="margin-top: 20px; border-top: 1px solid #e5e7eb; padding-top: 15px; text-align: center;">
-                        <h4 style="margin: 0; color: #64748b; font-size: 0.75rem; text-transform: uppercase;">Duurste Frituurbezoek</h4>
-                        <p id="frietDuurste" style="font-size: 1.4rem; font-weight: 800; color: var(--danger); margin: 4px 0;">€ 0,00</p>
-                    </div>
-                </section>
+  <!-- Toast melding -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Kosten per maand</h3>
-                    <div class="chart-container" style="height: 180px;"><canvas id="frietMaandGrafiek"></canvas></div>
-                </section>
-            </div>
+  <script>
+    /* ==========================================================================
+       1. INITIAL HTML SNAPSHOT (VOOR SCHONE GITHUB DOWNLOAD)
+       ========================================================================== */
+    let CLEAN_GITHUB_HTML = "";
 
-            <div class="content-grid">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Alle Frituur Bezoeken</h3>
-                    <div class="tabel-wrapper">
-                        <table>
-                            <thead><tr><th>Datum</th><th>Naam Frituur</th><th style="width: 30%; text-align: right;">Bedrag</th></tr></thead>
-                            <tbody id="frietTransactiesBody"></tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-        </div>
+    /* ==========================================================================
+       2. EXACTE READ-ONLY DATA (60 UITGAVEN + INSTELLINGEN)
+       ========================================================================== */
+    const SETTINGS = Object.freeze({
+      totaalBudget: 380.00,
+      volwassenen: 7,
+      kinderen: 2,
+      kostPerKind: 15.00
+    });
 
-        <div id="view-categories" style="display: none;">
-            <div class="pill-scroll" id="pills-cat-lijst"></div>
-            <div class="pill-scroll" id="pills-cat-maand"></div>
+    const CATEGORY_META = {
+      "Hoofdgerecht": { color: "#F59E0B", icon: "🍖" },
+      "Hapjes":       { color: "#FB7185", icon: "🍢" },
+      "Overige":      { color: "#A78BFA", icon: "✨" },
+      "Drank":        { color: "#38BDF8", icon: "🥂" },
+      "Dessert":      { color: "#F472B6", icon: "🍰" },
+      "Voorgerecht":  { color: "#94A3B8", icon: "🥗" }
+    };
 
-            <section class="dashboard-grid">
-                <div class="card totaal-card">
-                    <h3>Aantal Transacties</h3>
-                    <p id="catBezoeken" class="bedrag neutraal" style="font-size: 1.4rem;">0</p>
-                </div>
-                <div class="card totaal-card">
-                    <h3>Gem. per transactie</h3>
-                    <p id="catGemKosten" class="bedrag negatief" style="font-size: 1.4rem;">€ 0,00</p>
-                </div>
-                <div class="card totaal-card" style="grid-column: span 2;">
-                    <h3>Totaal Uitgegeven</h3>
-                    <p id="catTotaal" class="bedrag negatief" style="font-size: 1.4rem;">€ 0,00</p>
-                </div>
-            </section>
+    const STORE_META = {
+      "Colruyt":  { color: "#F97316" },
+      "Delhaize": { color: "#EF4444" },
+      "Bon'Ap":   { color: "#EAB308" },
+      "Jysk":     { color: "#3B82F6" },
+      "Hema":     { color: "#EC4899" },
+      "Action":   { color: "#06B6D4" }
+    };
 
-            <div class="content-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
-                <section class="card">
-                    <div style="text-align: center; margin-bottom: 10px;">
-                        <h4 style="margin: 0; color: #64748b; font-size: 0.75rem; text-transform: uppercase;">Duurste Aankoop</h4>
-                        <p id="catDuurste" style="font-size: 1.6rem; font-weight: 800; color: var(--danger); margin: 4px 0;">€ 0,00</p>
-                    </div>
-                </section>
+    const EXPENSES = Object.freeze([
+      { id: 1,  winkel: "Delhaize", categorie: "Dessert",      omschrijving: "IJsstronk vanille-framboos",  aantal: 2, prijsPerStuk: 9.99,  bedrag: 19.98 },
+      { id: 2,  winkel: "Delhaize", categorie: "Dessert",      omschrijving: "IJsstronk vanille-chocolade", aantal: 1, prijsPerStuk: 12.00, bedrag: 12.00 },
+      { id: 3,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Koffie",                      aantal: 1, prijsPerStuk: 8.00,  bedrag: 8.00 },
+      { id: 4,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Cola zero",                   aantal: 3, prijsPerStuk: 2.38,  bedrag: 7.14 },
+      { id: 5,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Cola",                        aantal: 2, prijsPerStuk: 2.43,  bedrag: 4.86 },
+      { id: 6,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Ice tea",                     aantal: 2, prijsPerStuk: 1.92,  bedrag: 3.84 },
+      { id: 7,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Chocomelk",                   aantal: 2, prijsPerStuk: 0.99,  bedrag: 1.98 },
+      { id: 8,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Kidibull",                    aantal: 1, prijsPerStuk: 2.49,  bedrag: 2.49 },
+      { id: 9,  winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Appelsap",                    aantal: 2, prijsPerStuk: 1.19,  bedrag: 2.38 },
+      { id: 10, winkel: "Colruyt",  categorie: "Drank",        omschrijving: "Melk",                        aantal: 2, prijsPerStuk: 1.14,  bedrag: 2.28 },
+      { id: 11, winkel: "Delhaize", categorie: "Drank",        omschrijving: "Ice Tea Noé",                 aantal: 1, prijsPerStuk: 1.00,  bedrag: 1.00 },
+      { id: 12, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Yakitori",                    aantal: 2, prijsPerStuk: 7.70,  bedrag: 15.40 },
+      { id: 13, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Zalm",                        aantal: 2, prijsPerStuk: 5.40,  bedrag: 10.80 },
+      { id: 14, winkel: "Delhaize", categorie: "Hapjes",       omschrijving: "Carpaccio",                   aantal: 2, prijsPerStuk: 4.09,  bedrag: 8.18 },
+      { id: 15, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Luikse pens",                 aantal: 2, prijsPerStuk: 3.89,  bedrag: 7.78 },
+      { id: 16, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Geitenkaas",                  aantal: 3, prijsPerStuk: 1.89,  bedrag: 5.67 },
+      { id: 17, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Kaasschilfers",               aantal: 1, prijsPerStuk: 5.62,  bedrag: 5.62 },
+      { id: 18, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Mini worstenbroodjes",        aantal: 2, prijsPerStuk: 2.76,  bedrag: 5.52 },
+      { id: 19, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Spek",                        aantal: 1, prijsPerStuk: 3.82,  bedrag: 3.82 },
+      { id: 20, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Groene pesto",                aantal: 1, prijsPerStuk: 3.79,  bedrag: 3.79 },
+      { id: 21, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Parmaham",                    aantal: 1, prijsPerStuk: 3.77,  bedrag: 3.77 },
+      { id: 22, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Andalouse",                   aantal: 1, prijsPerStuk: 3.49,  bedrag: 3.49 },
+      { id: 23, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Honing",                      aantal: 1, prijsPerStuk: 3.00,  bedrag: 3.00 },
+      { id: 24, winkel: "Delhaize", categorie: "Hapjes",       omschrijving: "Fazantpaté",                  aantal: 1, prijsPerStuk: 2.99,  bedrag: 2.99 },
+      { id: 25, winkel: "Delhaize", categorie: "Hapjes",       omschrijving: "Wildzwijn paté",              aantal: 1, prijsPerStuk: 2.99,  bedrag: 2.99 },
+      { id: 26, winkel: "Delhaize", categorie: "Hapjes",       omschrijving: "Truffelmayonaise",            aantal: 1, prijsPerStuk: 2.75,  bedrag: 2.75 },
+      { id: 27, winkel: "Delhaize", categorie: "Hapjes",       omschrijving: "Frituursnacks",               aantal: 1, prijsPerStuk: 2.59,  bedrag: 2.59 },
+      { id: 28, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Wraps",                       aantal: 2, prijsPerStuk: 1.09,  bedrag: 2.18 },
+      { id: 29, winkel: "Delhaize", categorie: "Hapjes",       omschrijving: "Toastjes voor paté/pens",     aantal: 2, prijsPerStuk: 1.09,  bedrag: 2.18 },
+      { id: 30, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Uienconfijt",                 aantal: 1, prijsPerStuk: 2.15,  bedrag: 2.15 },
+      { id: 31, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Granaatappelpitjes",          aantal: 1, prijsPerStuk: 2.10,  bedrag: 2.10 },
+      { id: 32, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Chips",                       aantal: 2, prijsPerStuk: 0.96,  bedrag: 1.92 },
+      { id: 33, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Ciabatta",                    aantal: 3, prijsPerStuk: 0.58,  bedrag: 1.74 },
+      { id: 34, winkel: "Colruyt",  categorie: "Hapjes",       omschrijving: "Rucola",                      aantal: 1, prijsPerStuk: 1.20,  bedrag: 1.20 },
+      { id: 35, winkel: "Bon'Ap",   categorie: "Hoofdgerecht", omschrijving: "Varkenswangen",               aantal: 3, prijsPerStuk: 17.00, bedrag: 51.00 },
+      { id: 36, winkel: "Bon'Ap",   categorie: "Hoofdgerecht", omschrijving: "Kroketten",                   aantal: 5, prijsPerStuk: 3.29,  bedrag: 16.45 },
+      { id: 37, winkel: "Delhaize", categorie: "Hoofdgerecht", omschrijving: "Spekrolletjes",               aantal: 2, prijsPerStuk: 3.99,  bedrag: 7.98 },
+      { id: 38, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Sint-bernardus",              aantal: 1, prijsPerStuk: 10.15, bedrag: 10.15 },
+      { id: 39, winkel: "Delhaize", categorie: "Hoofdgerecht", omschrijving: "Gehakt",                      aantal: 1, prijsPerStuk: 10.00, bedrag: 10.00 },
+      { id: 40, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Witloof",                     aantal: 4, prijsPerStuk: 2.02,  bedrag: 8.08 },
+      { id: 41, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Runderfond",                  aantal: 2, prijsPerStuk: 3.99,  bedrag: 7.98 },
+      { id: 42, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Boswortelen",                 aantal: 3, prijsPerStuk: 1.69,  bedrag: 5.07 },
+      { id: 43, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Boter",                       aantal: 1, prijsPerStuk: 4.39,  bedrag: 4.39 },
+      { id: 44, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Ketchup",                     aantal: 1, prijsPerStuk: 3.89,  bedrag: 3.89 },
+      { id: 45, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Peperkoek",                   aantal: 1, prijsPerStuk: 3.55,  bedrag: 3.55 },
+      { id: 46, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Uien",                        aantal: 6, prijsPerStuk: 0.50,  bedrag: 3.00 },
+      { id: 47, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Luikse stroop",               aantal: 1, prijsPerStuk: 2.95,  bedrag: 2.95 },
+      { id: 48, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Mayonaise",                   aantal: 1, prijsPerStuk: 2.19,  bedrag: 2.19 },
+      { id: 49, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Look",                        aantal: 1, prijsPerStuk: 1.60,  bedrag: 1.60 },
+      { id: 50, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Appel",                       aantal: 1, prijsPerStuk: 1.00,  bedrag: 1.00 },
+      { id: 51, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Rode wijnazijn",              aantal: 1, prijsPerStuk: 1.00,  bedrag: 1.00 },
+      { id: 52, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Tomatenpuree",                aantal: 1, prijsPerStuk: 0.84,  bedrag: 0.84 },
+      { id: 53, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Citroen",                     aantal: 1, prijsPerStuk: 0.40,  bedrag: 0.40 },
+      { id: 54, winkel: "Colruyt",  categorie: "Hoofdgerecht", omschrijving: "Mosterd",                     aantal: 1, prijsPerStuk: 0.00,  bedrag: 0.00 },
+      { id: 55, winkel: "Jysk",     categorie: "Overige",      omschrijving: "Tafellaken",                  aantal: 1, prijsPerStuk: 18.00, bedrag: 18.00 },
+      { id: 56, winkel: "Action",   categorie: "Overige",      omschrijving: "Kaarsen",                     aantal: 1, prijsPerStuk: 13.00, bedrag: 13.00 },
+      { id: 57, winkel: "Hema",     categorie: "Overige",      omschrijving: "Kerstcrackers",               aantal: 1, prijsPerStuk: 10.00, bedrag: 10.00 },
+      { id: 58, winkel: "Hema",     categorie: "Overige",      omschrijving: "Servietten",                  aantal: 1, prijsPerStuk: 6.00,  bedrag: 6.00 },
+      { id: 59, winkel: "Colruyt",  categorie: "Overige",      omschrijving: "Frituurvet",                  aantal: 1, prijsPerStuk: 5.00,  bedrag: 5.00 },
+      { id: 60, winkel: "Colruyt",  categorie: "Overige",      omschrijving: "Keukenrol",                   aantal: 1, prijsPerStuk: 1.40,  bedrag: 1.40 }
+    ]);
 
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Kosten per maand</h3>
-                    <div class="chart-container" style="height: 180px;"><canvas id="catMaandGrafiek"></canvas></div>
-                </section>
-            </div>
+    const TOTAL_SPENT = EXPENSES.reduce((sum, i) => sum + i.bedrag, 0);
+    const TOTAL_PIECES = EXPENSES.reduce((sum, i) => sum + i.aantal, 0);
 
-            <div class="content-grid">
-                <section class="card">
-                    <h3 style="margin-top: 0; font-size: 0.95rem;">Alle Transacties</h3>
-                    <div class="tabel-wrapper">
-                        <table>
-                            <thead><tr><th>Datum</th><th>Omschrijving</th><th style="width: 30%; text-align: right;">Bedrag</th></tr></thead>
-                            <tbody id="catTransactiesBody"></tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-        </div>
+    /* ==========================================================================
+       3. APPLICATIE STATE
+       ========================================================================== */
+    const state = {
+      search: "",
+      categories: new Set(), // leeg = alle
+      stores: new Set(),     // leeg = alle
+      quickFilter: "all",    // all | ge10 | multi | free
+      sort: "bedrag-desc",
+      view: "table",         // table | cards | grouped
+      groupBy: "winkel",     // winkel | categorie
+      checkedIds: new Set(), // puur lokale afvink-simulatie in boodschappenmodus
+      collapsedGroups: new Set()
+    };
 
-    </div>
-    
-    <a href="https://docs.google.com/forms/d/e/1FAIpQLSegMcaS5BsiaHL8oAE-4rO9GSv5Yu-fzQkpetkfKfJaTx3Vnw/viewform?usp=dialog" target="_blank" class="fab-btn" title="Kassaticket toevoegen">
-        +
-    </a>
+    /* ==========================================================================
+       4. HELPERS (VLAAMS/BELGISCH FORMAAT)
+       ========================================================================== */
+    function formatEuro(val) {
+      return "€ " + Number(val).toFixed(2).replace(".", ",");
+    }
 
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js'); });
+    function formatPct(val) {
+      return Number(val).toFixed(1).replace(".", ",") + "%";
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.innerHTML = `<span style="color:var(--gold-bright)">✦</span> <span>${escapeHtml(msg)}</span>`;
+      toast.classList.add("show");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove("show"), 3200);
+    }
+
+    function hasActiveFilters() {
+      return (
+        state.search.trim() !== "" ||
+        state.categories.size > 0 ||
+        state.stores.size > 0 ||
+        state.quickFilter !== "all"
+      );
+    }
+
+    function getFilteredExpenses() {
+      const q = state.search.trim().toLowerCase();
+      let list = EXPENSES.filter(item => {
+        if (state.categories.size > 0 && !state.categories.has(item.categorie)) return false;
+        if (state.stores.size > 0 && !state.stores.has(item.winkel)) return false;
+        if (state.quickFilter === "ge10" && item.bedrag < 10) return false;
+        if (state.quickFilter === "multi" && item.aantal <= 1) return false;
+        if (state.quickFilter === "free" && item.bedrag !== 0) return false;
+        if (q) {
+          const hay = `${item.omschrijving} ${item.winkel} ${item.categorie}`.toLowerCase();
+          if (!hay.includes(q)) return false;
         }
-    </script>
+        return true;
+      });
+
+      const [field, dir] = state.sort.split("-");
+      const mult = dir === "asc" ? 1 : -1;
+      list.sort((a, b) => {
+        if (field === "bedrag") return (a.bedrag - b.bedrag) * mult;
+        if (field === "prijs") return (a.prijsPerStuk - b.prijsPerStuk) * mult;
+        if (field === "aantal") return (a.aantal - b.aantal) * mult;
+        if (field === "omschrijving") return a.omschrijving.localeCompare(b.omschrijving, "nl") * mult;
+        if (field === "winkel") return a.winkel.localeCompare(b.winkel, "nl") * mult || (b.bedrag - a.bedrag);
+        if (field === "categorie") return a.categorie.localeCompare(b.categorie, "nl") * mult || (b.bedrag - a.bedrag);
+        return 0;
+      });
+
+      return list;
+    }
+
+    function badgeStyle(hex) {
+      return `background: ${hex}1F; color: ${hex}; border-color: ${hex}44;`;
+    }
+
+    /* ==========================================================================
+       5. RENDER: ANALYSE (DONUT + WINKEL BARS + TOP 5)
+       ========================================================================== */
+    function renderCategoryAnalysis() {
+      const categories = Object.keys(CATEGORY_META);
+      const totals = categories.map(cat => {
+        const items = EXPENSES.filter(e => e.categorie === cat);
+        const sum = items.reduce((s, e) => s + e.bedrag, 0);
+        return {
+          name: cat,
+          sum,
+          count: items.length,
+          pct: TOTAL_SPENT ? (sum / TOTAL_SPENT) * 100 : 0,
+          color: CATEGORY_META[cat].color,
+          icon: CATEGORY_META[cat].icon
+        };
+      });
+
+      // SVG Donut Chart
+      const svg = document.getElementById("categoryDonutSvg");
+      const r = 68;
+      const circumference = 2 * Math.PI * r;
+      let offset = 0;
+
+      svg.innerHTML = totals
+        .filter(c => c.sum > 0)
+        .map(c => {
+          const dash = (c.pct / 100) * circumference;
+          const isActive = state.categories.has(c.name);
+          const isDimmed = state.categories.size > 0 && !isActive;
+          const circle = `
+            <circle
+              class="donut-slice ${isActive ? "active" : ""} ${isDimmed ? "dimmed" : ""}"
+              cx="90" cy="90" r="${r}"
+              stroke="${c.color}"
+              stroke-dasharray="${dash.toFixed(2)} ${circumference.toFixed(2)}"
+              stroke-dashoffset="${(-offset).toFixed(2)}"
+              data-cat="${c.name}"
+              data-sum="${formatEuro(c.sum)}"
+              data-pct="${formatPct(c.pct)}"
+            ></circle>`;
+          offset += dash;
+          return circle;
+        })
+        .join("");
+
+      // Hover & click interactie op donut
+      svg.querySelectorAll(".donut-slice").forEach(el => {
+        el.addEventListener("mouseenter", () => {
+          document.getElementById("donutCenterLabel").textContent = el.dataset.cat;
+          document.getElementById("donutCenterValue").textContent = el.dataset.sum;
+          document.getElementById("donutCenterSub").textContent = el.dataset.pct;
+        });
+        el.addEventListener("mouseleave", updateDonutCenterDefault);
+        el.addEventListener("click", () => toggleCategory(el.dataset.cat));
+      });
+
+      updateDonutCenterDefault();
+
+      // Klikbare categorie-balken (inclusief Voorgerecht € 0,00)
+      const container = document.getElementById("categoryBreakdown");
+      container.innerHTML = totals.map(c => {
+        const active = state.categories.has(c.name) ? "active" : "";
+        return `
+          <button class="breakdown-item ${active}" data-cat="${c.name}" type="button">
+            <div class="breakdown-row">
+              <span class="breakdown-name">
+                <span class="color-dot" style="background:${c.color}"></span>
+                <span>${c.icon} ${c.name}</span>
+                <span style="font-size:0.74rem;color:var(--text-muted);font-weight:500;">(${c.count})</span>
+              </span>
+              <span class="breakdown-meta tabular">
+                <span class="breakdown-pct">${formatPct(c.pct)}</span>
+                <span class="breakdown-amount">${formatEuro(c.sum)}</span>
+              </span>
+            </div>
+            <div class="mini-bar-track">
+              <div class="mini-bar-fill" style="width:${Math.max(c.pct, c.sum > 0 ? 2 : 0)}%;background:${c.color}"></div>
+            </div>
+          </button>`;
+      }).join("");
+
+      container.querySelectorAll(".breakdown-item").forEach(btn => {
+        btn.addEventListener("click", () => toggleCategory(btn.dataset.cat));
+      });
+    }
+
+    function updateDonutCenterDefault() {
+      const labelEl = document.getElementById("donutCenterLabel");
+      const valEl = document.getElementById("donutCenterValue");
+      const subEl = document.getElementById("donutCenterSub");
+
+      if (state.categories.size === 1) {
+        const cat = [...state.categories][0];
+        const sum = EXPENSES.filter(e => e.categorie === cat).reduce((s, e) => s + e.bedrag, 0);
+        labelEl.textContent = cat;
+        valEl.textContent = formatEuro(sum);
+        subEl.textContent = formatPct((sum / TOTAL_SPENT) * 100);
+      } else if (state.categories.size > 1) {
+        const sum = EXPENSES.filter(e => state.categories.has(e.categorie)).reduce((s, e) => s + e.bedrag, 0);
+        labelEl.textContent = `${state.categories.size} categorieën`;
+        valEl.textContent = formatEuro(sum);
+        subEl.textContent = formatPct((sum / TOTAL_SPENT) * 100);
+      } else {
+        labelEl.textContent = "Totaal";
+        valEl.textContent = formatEuro(TOTAL_SPENT);
+        subEl.textContent = "100%";
+      }
+    }
+
+    function renderStoreAnalysis() {
+      const stores = Object.keys(STORE_META).map(name => {
+        const items = EXPENSES.filter(e => e.winkel === name);
+        const sum = items.reduce((s, e) => s + e.bedrag, 0);
+        return {
+          name,
+          sum,
+          count: items.length,
+          pct: (sum / TOTAL_SPENT) * 100,
+          color: STORE_META[name].color
+        };
+      }).sort((a, b) => b.sum - a.sum);
+
+      const maxSum = stores[0]?.sum || 1;
+      const container = document.getElementById("storeBreakdown");
+
+      container.innerHTML = stores.map(s => {
+        const active = state.stores.has(s.name) ? "active" : "";
+        const relWidth = (s.sum / maxSum) * 100;
+        return `
+          <button class="breakdown-item ${active}" data-store="${escapeHtml(s.name)}" type="button">
+            <div class="breakdown-row">
+              <span class="breakdown-name">
+                <span class="color-dot" style="background:${s.color}"></span>
+                <span>${escapeHtml(s.name)}</span>
+                <span style="font-size:0.74rem;color:var(--text-muted);font-weight:500;">(${s.count} items)</span>
+              </span>
+              <span class="breakdown-meta tabular">
+                <span class="breakdown-pct">${formatPct(s.pct)}</span>
+                <span class="breakdown-amount">${formatEuro(s.sum)}</span>
+              </span>
+            </div>
+            <div class="mini-bar-track">
+              <div class="mini-bar-fill" style="width:${relWidth.toFixed(1)}%;background:${s.color}"></div>
+            </div>
+          </button>`;
+      }).join("");
+
+      container.querySelectorAll(".breakdown-item").forEach(btn => {
+        btn.addEventListener("click", () => toggleStore(btn.dataset.store));
+      });
+    }
+
+    function renderTop5() {
+      const top5 = [...EXPENSES].sort((a, b) => b.bedrag - a.bedrag).slice(0, 5);
+      const container = document.getElementById("top5Container");
+      container.innerHTML = `
+        <span class="strip-label">🏆 Top 5 uitgaven:</span>
+        ${top5.map(item => `
+          <button class="top5-chip" data-search="${escapeHtml(item.omschrijving)}" type="button" title="Klik om te zoeken op ${escapeHtml(item.omschrijving)}">
+            <span>${escapeHtml(item.omschrijving)}</span>
+            <span class="price tabular">${formatEuro(item.bedrag)}</span>
+          </button>
+        `).join("")}
+      `;
+
+      container.querySelectorAll(".top5-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          const val = chip.dataset.search;
+          state.search = state.search === val ? "" : val;
+          document.getElementById("searchInput").value = state.search;
+          renderAll();
+        });
+      });
+
+      document.getElementById("avgPriceValue").textContent = formatEuro(TOTAL_SPENT / EXPENSES.length);
+    }
+
+    /* ==========================================================================
+       6. RENDER: FILTER PILLS
+       ========================================================================== */
+    function renderFilterPills() {
+      // Categorie pills
+      const catRow = document.getElementById("categoryPills");
+      const allCatsActive = state.categories.size === 0 ? "active" : "";
+      catRow.innerHTML = `
+        <button class="filter-pill ${allCatsActive}" data-cat="ALL" type="button">
+          Alle <span class="pill-count tabular">${EXPENSES.length}</span>
+        </button>
+        ${Object.keys(CATEGORY_META).map(cat => {
+          const count = EXPENSES.filter(e => e.categorie === cat).length;
+          const active = state.categories.has(cat) ? "active" : "";
+          return `
+            <button class="filter-pill ${active}" data-cat="${cat}" type="button">
+              <span>${CATEGORY_META[cat].icon} ${cat}</span>
+              <span class="pill-count tabular">${count}</span>
+            </button>`;
+        }).join("")}
+      `;
+
+      catRow.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.cat === "ALL") {
+            state.categories.clear();
+            renderAll();
+          } else {
+            toggleCategory(btn.dataset.cat);
+          }
+        });
+      });
+
+      // Winkel pills
+      const storeRow = document.getElementById("storePills");
+      const allStoresActive = state.stores.size === 0 ? "active" : "";
+      storeRow.innerHTML = `
+        <button class="filter-pill ${allStoresActive}" data-store="ALL" type="button">
+          Alle winkels <span class="pill-count tabular">${formatEuro(TOTAL_SPENT)}</span>
+        </button>
+        ${Object.keys(STORE_META).map(store => {
+          const sum = EXPENSES.filter(e => e.winkel === store).reduce((s, e) => s + e.bedrag, 0);
+          const active = state.stores.has(store) ? "active" : "";
+          return `
+            <button class="filter-pill ${active}" data-store="${escapeHtml(store)}" type="button">
+              <span class="color-dot" style="background:${STORE_META[store].color}"></span>
+              <span>${escapeHtml(store)}</span>
+              <span class="pill-count tabular">${formatEuro(sum)}</span>
+            </button>`;
+        }).join("")}
+      `;
+
+      storeRow.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.store === "ALL") {
+            state.stores.clear();
+            renderAll();
+          } else {
+            toggleStore(btn.dataset.store);
+          }
+        });
+      });
+
+      // Quick filter pills
+      document.querySelectorAll("#quickFilterPills .filter-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.quick === state.quickFilter);
+      });
+
+      // Zoek-wis knop
+      document.getElementById("searchClearBtn").classList.toggle("visible", state.search.length > 0);
+    }
+
+    function toggleCategory(cat) {
+      if (state.categories.has(cat)) state.categories.delete(cat);
+      else state.categories.add(cat);
+      renderAll();
+    }
+
+    function toggleStore(store) {
+      if (state.stores.has(store)) state.stores.delete(store);
+      else state.stores.add(store);
+      renderAll();
+    }
+
+    /* ==========================================================================
+       7. RENDER: SUMMARY & DRIE WEERGAVEMODI
+       ========================================================================== */
+    function renderExpenses() {
+      const list = getFilteredExpenses();
+      const filteredSum = list.reduce((s, e) => s + e.bedrag, 0);
+      const filteredPieces = list.reduce((s, e) => s + e.aantal, 0);
+      const budgetPct = (filteredSum / SETTINGS.totaalBudget) * 100;
+      const spentPct = (filteredSum / TOTAL_SPENT) * 100;
+      const isFiltered = hasActiveFilters();
+
+      // Update Summary Bar
+      document.getElementById("sumTotal").textContent = formatEuro(filteredSum);
+      document.getElementById("sumCount").textContent = list.length;
+      document.getElementById("sumPieces").textContent = filteredPieces;
+      document.getElementById("sumBudgetPct").textContent = formatPct(budgetPct);
+      document.getElementById("resetFiltersBtn").style.display = isFiltered ? "inline-flex" : "none";
+
+      // Update KPI Filtered Chip
+      const chip = document.getElementById("kpiFilteredChip");
+      chip.classList.toggle("visible", isFiltered);
+      document.getElementById("kpiFilteredVal").textContent = `${formatEuro(filteredSum)} (${formatPct(spentPct)})`;
+
+      const out = document.getElementById("expensesOutput");
+
+      if (list.length === 0) {
+        out.innerHTML = `
+          <div class="glass-card empty-state">
+            <div class="empty-icon">🔍</div>
+            <h3>Geen uitgaven gevonden</h3>
+            <p style="color:var(--text-secondary);max-width:380px;">
+              Er zijn geen producten die overeenkomen met je huidige filterselectie.
+            </p>
+            <button class="btn btn-gold" onclick="resetAllFilters()">Alle filters wissen</button>
+          </div>`;
+        return;
+      }
+
+      if (state.view === "table") renderTableView(out, list, filteredSum, filteredPieces);
+      else if (state.view === "cards") renderCardsView(out, list);
+      else renderGroupedView(out, list);
+    }
+
+    function renderTableView(container, list, totalSum, totalPieces) {
+      const maxBedrag = Math.max(...list.map(i => i.bedrag), 1);
+      const sortArrow = (key) => {
+        const [f, d] = state.sort.split("-");
+        if (f !== key) return "";
+        return d === "asc" ? " ↑" : " ↓";
+      };
+
+      container.innerHTML = `
+        <div class="glass-card table-card">
+          <div class="table-responsive">
+            <table class="expense-table">
+              <thead>
+                <tr>
+                  <th data-sort="omschrijving">Product${sortArrow("omschrijving")}</th>
+                  <th data-sort="categorie">Categorie${sortArrow("categorie")}</th>
+                  <th data-sort="winkel">Winkel${sortArrow("winkel")}</th>
+                  <th class="num" data-sort="aantal">Aantal${sortArrow("aantal")}</th>
+                  <th class="num" data-sort="prijs">Prijs / st.${sortArrow("prijs")}</th>
+                  <th class="num" data-sort="bedrag">Bedrag${sortArrow("bedrag")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list.map(item => {
+                  const catMeta = CATEGORY_META[item.categorie];
+                  const storeMeta = STORE_META[item.winkel];
+                  const barW = (item.bedrag / maxBedrag) * 100;
+                  return `
+                    <tr>
+                      <td>
+                        <span class="product-name">${escapeHtml(item.omschrijving)}</span>
+                        ${item.bedrag === 0 ? '<span class="free-tag">In huis</span>' : ''}
+                      </td>
+                      <td>
+                        <span class="badge" style="${badgeStyle(catMeta.color)}">
+                          ${catMeta.icon} ${item.categorie}
+                        </span>
+                      </td>
+                      <td>
+                        <span class="badge" style="${badgeStyle(storeMeta.color)}">
+                          <span class="color-dot" style="width:7px;height:7px;background:${storeMeta.color}"></span>
+                          ${escapeHtml(item.winkel)}
+                        </span>
+                      </td>
+                      <td class="num tabular">${item.aantal}&times;</td>
+                      <td class="num tabular" style="color:var(--text-secondary)">${formatEuro(item.prijsPerStuk)}</td>
+                      <td class="num tabular">
+                        <div class="amount-cell">
+                          <span class="amount-val">${formatEuro(item.bedrag)}</span>
+                          <div class="row-share-bar">
+                            <div class="row-share-fill" style="width:${barW.toFixed(1)}%"></div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>`;
+                }).join("")}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3">Totaal (${list.length} producten)</td>
+                  <td class="num tabular">${totalPieces}&times;</td>
+                  <td class="num tabular" style="color:var(--text-secondary);font-weight:600;">Subtotaal</td>
+                  <td class="num tabular total-highlight">${formatEuro(totalSum)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>`;
+
+      // Klikbare kolomheaders om te sorteren
+      container.querySelectorAll("thead th[data-sort]").forEach(th => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          const [curField, curDir] = state.sort.split("-");
+          const nextDir = (curField === key && curDir === "desc") ? "asc" : "desc";
+          state.sort = `${key}-${nextDir}`;
+          const select = document.getElementById("sortSelect");
+          if ([...select.options].some(o => o.value === state.sort)) {
+            select.value = state.sort;
+          }
+          renderExpenses();
+        });
+      });
+    }
+
+    function renderCardsView(container, list) {
+      container.innerHTML = `
+        <div class="cards-grid">
+          ${list.map(item => {
+            const catMeta = CATEGORY_META[item.categorie];
+            const storeMeta = STORE_META[item.winkel];
+            return `
+              <article class="glass-card lift item-card">
+                <div class="item-card-badges">
+                  <span class="badge" style="${badgeStyle(catMeta.color)}">${catMeta.icon} ${item.categorie}</span>
+                  <span class="badge" style="${badgeStyle(storeMeta.color)}">
+                    <span class="color-dot" style="width:7px;height:7px;background:${storeMeta.color}"></span>
+                    ${escapeHtml(item.winkel)}
+                  </span>
+                </div>
+                <div class="item-card-title">
+                  ${escapeHtml(item.omschrijving)}
+                  ${item.bedrag === 0 ? '<span class="free-tag">In huis</span>' : ''}
+                </div>
+                <div class="item-card-footer tabular">
+                  <span class="item-card-calc">${item.aantal} &times; ${formatEuro(item.prijsPerStuk)}</span>
+                  <span class="item-card-total">${formatEuro(item.bedrag)}</span>
+                </div>
+              </article>`;
+          }).join("")}
+        </div>`;
+    }
+
+    function renderGroupedView(container, list) {
+      const key = state.groupBy;
+      const groupsMap = new Map();
+      list.forEach(item => {
+        const g = item[key];
+        if (!groupsMap.has(g)) groupsMap.set(g, []);
+        groupsMap.get(g).push(item);
+      });
+
+      const groups = [...groupsMap.entries()]
+        .map(([name, items]) => ({
+          name,
+          items,
+          sum: items.reduce((s, i) => s + i.bedrag, 0)
+        }))
+        .sort((a, b) => b.sum - a.sum);
+
+      container.innerHTML = `
+        <div class="group-controls">
+          <div class="group-toggle">
+            <button type="button" class="${key === "winkel" ? "active" : ""}" data-group="winkel">🛍️ Per Winkel</button>
+            <button type="button" class="${key === "categorie" ? "active" : ""}" data-group="categorie">🍽️ Per Categorie</button>
+          </div>
+          <span class="shopping-note">✓ Winkelmodus: vink items lokaal af tijdens het winkelen (data blijft ongewijzigd)</span>
+        </div>
+        <div class="groups-stack">
+          ${groups.map(g => {
+            const color = key === "winkel" ? STORE_META[g.name].color : CATEGORY_META[g.name].color;
+            const icon = key === "categorie" ? CATEGORY_META[g.name].icon + " " : "";
+            const isCollapsed = state.collapsedGroups.has(g.name);
+            return `
+              <section class="glass-card group-card">
+                <button class="group-header" type="button" data-toggle-group="${escapeHtml(g.name)}">
+                  <div class="group-header-left">
+                    <span class="color-dot" style="background:${color};width:12px;height:12px;"></span>
+                    <span>${icon}${escapeHtml(g.name)}</span>
+                    <span class="pill-count tabular">${g.items.length} items</span>
+                  </div>
+                  <div class="group-header-right tabular">
+                    <span class="group-subtotal">${formatEuro(g.sum)}</span>
+                    <span style="color:var(--text-muted);font-size:0.85rem;">${isCollapsed ? "▸" : "▾"}</span>
+                  </div>
+                </button>
+                <div class="group-body ${isCollapsed ? "collapsed" : ""}">
+                  ${g.items.map(item => {
+                    const checked = state.checkedIds.has(item.id);
+                    const subLabel = key === "winkel" ? item.categorie : item.winkel;
+                    return `
+                      <div class="shop-row ${checked ? "checked" : ""}">
+                        <label class="shop-check-label">
+                          <input type="checkbox" class="shop-checkbox" data-check-id="${item.id}" ${checked ? "checked" : ""}>
+                          <span class="shop-name" style="font-weight:600;">${escapeHtml(item.omschrijving)}</span>
+                          <span style="font-size:0.75rem;color:var(--text-muted);">(${escapeHtml(subLabel)})</span>
+                        </label>
+                        <div class="shop-meta tabular">
+                          <span style="color:var(--text-secondary);">${item.aantal}&times; ${formatEuro(item.prijsPerStuk)}</span>
+                          <strong style="min-width:64px;text-align:right;">${formatEuro(item.bedrag)}</strong>
+                        </div>
+                      </div>`;
+                  }).join("")}
+                </div>
+              </section>`;
+          }).join("")}
+        </div>`;
+
+      container.querySelectorAll("[data-group]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.groupBy = btn.dataset.group;
+          renderExpenses();
+        });
+      });
+
+      container.querySelectorAll("[data-toggle-group]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const g = btn.dataset.toggleGroup;
+          if (state.collapsedGroups.has(g)) state.collapsedGroups.delete(g);
+          else state.collapsedGroups.add(g);
+          renderExpenses();
+        });
+      });
+
+      container.querySelectorAll("[data-check-id]").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const id = Number(cb.dataset.checkId);
+          if (cb.checked) state.checkedIds.add(id);
+          else state.checkedIds.delete(id);
+          cb.closest(".shop-row").classList.toggle("checked", cb.checked);
+        });
+      });
+    }
+
+    function renderAll() {
+      renderCategoryAnalysis();
+      renderStoreAnalysis();
+      renderFilterPills();
+      renderExpenses();
+    }
+
+    function resetAllFilters() {
+      state.search = "";
+      state.categories.clear();
+      state.stores.clear();
+      state.quickFilter = "all";
+      document.getElementById("searchInput").value = "";
+      renderAll();
+      showToast("Alle filters gewist");
+    }
+
+    /* ==========================================================================
+       8. EXPORTEER CSV & DOWNLOAD VOOR GITHUB (index.html)
+       ========================================================================== */
+    function exportFilteredCsv() {
+      const list = getFilteredExpenses();
+      const header = ["Winkel", "Categorie", "Omschrijving", "Aantal", "Prijs per stuk", "Bedrag"];
+      const rows = list.map(i => [
+        i.winkel,
+        i.categorie,
+        i.omschrijving,
+        i.aantal,
+        i.prijsPerStuk.toFixed(2).replace(".", ","),
+        i.bedrag.toFixed(2).replace(".", ",")
+      ]);
+      const csv = "\uFEFF" + [header, ...rows]
+        .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";"))
+        .join("\r\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nieuwjaar_budget_uitgaven.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`CSV gedownload (${list.length} producten)`);
+    }
+
+    function downloadForGitHub() {
+      const htmlContent = CLEAN_GITHUB_HTML || ("<!DOCTYPE html>\n" + document.documentElement.outerHTML);
+      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("index.html gedownload — klaar voor GitHub Pages!");
+    }
+
+    /* ==========================================================================
+       9. INITIALISATIE & EVENT LISTENERS
+       ========================================================================== */
+    document.addEventListener("DOMContentLoaded", () => {
+      // Vang de schone, ongemuteerde HTML op vóór de eerste render voor GitHub-download
+      CLEAN_GITHUB_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+      // Thema-toggle
+      const themeBtn = document.getElementById("themeToggle");
+      themeBtn.addEventListener("click", () => {
+        const html = document.documentElement;
+        const isDark = html.getAttribute("data-theme") === "dark";
+        html.setAttribute("data-theme", isDark ? "light" : "dark");
+        document.getElementById("themeIcon").textContent = isDark ? "🌙" : "☀️";
+        document.getElementById("themeLabel").textContent = isDark ? "Midnight" : "Champagne";
+      });
+
+      // Zoekbalk
+      const searchInput = document.getElementById("searchInput");
+      searchInput.addEventListener("input", (e) => {
+        state.search = e.target.value;
+        renderFilterPills();
+        renderExpenses();
+      });
+
+      document.getElementById("searchClearBtn").addEventListener("click", () => {
+        state.search = "";
+        searchInput.value = "";
+        renderFilterPills();
+        renderExpenses();
+      });
+
+      // Sorteren
+      document.getElementById("sortSelect").addEventListener("change", (e) => {
+        state.sort = e.target.value;
+        renderExpenses();
+      });
+
+      // Weergavemodus
+      document.querySelectorAll(".view-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.view = btn.dataset.view;
+          document.querySelectorAll(".view-btn").forEach(b => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active);
+          });
+          renderExpenses();
+        });
+      });
+
+      // Snel-filters
+      document.querySelectorAll("#quickFilterPills .filter-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.quickFilter = btn.dataset.quick;
+          renderFilterPills();
+          renderExpenses();
+        });
+      });
+
+      // Reset & Export knoppen
+      document.getElementById("resetFiltersBtn").addEventListener("click", resetAllFilters);
+      document.getElementById("exportCsvBtn").addEventListener("click", exportFilteredCsv);
+      document.getElementById("downloadHtmlBtn").addEventListener("click", downloadForGitHub);
+
+      // Eerste render
+      renderTop5();
+      renderAll();
+
+      // Geanimeerde budget-voortgangsbalk
+      requestAnimationFrame(() => {
+        const pct = Math.min((TOTAL_SPENT / SETTINGS.totaalBudget) * 100, 100);
+        document.getElementById("budgetProgressBar").style.width = pct.toFixed(2) + "%";
+      });
+    });
+  </script>
 </body>
 </html>
